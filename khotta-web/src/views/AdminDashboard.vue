@@ -482,7 +482,7 @@ const handleCreateArticle = async () => {
     alert('فشل نشر المقال');
   }
 };
-
+//يزن
 const dismissReport = async (id) => {
   try {
     await api.put(`/admin/reports/${id}/dismiss`);
