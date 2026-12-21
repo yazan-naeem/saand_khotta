@@ -1,0 +1,32 @@
+# Dependencies
+**/node_modules/
+**/vendor/
+
+# Environment and secrets
+**/.env
+**/.env.*
+!**/.env.example
+
+# Git backups and nested repositories
+**/git-backup/
+**/.git/
+
+# Laravel
+**/storage/*.key
+**/public/build/
+**/public/hot
+**/public/storage
+
+# Logs and caches
+**/*.log
+**/.phpunit.result.cache
+**/.phpunit.cache
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/

@@ -1,0 +1,15 @@
+# Frontend ignores
+**/node_modules/
+**/dist/
+
+# Backend ignores
+**/vendor/
+**/.env
+**/.env.backup
+**/storage/*.key
+**/storage/logs/*.log
+**/storage/framework/cache/
+**/storage/framework/sessions/
+**/storage/framework/views/
+
+.vscode/
