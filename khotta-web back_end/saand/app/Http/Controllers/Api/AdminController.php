@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use App\Models\User;
 use App\Models\Article;
 use App\Models\Category;
@@ -13,6 +14,9 @@ use App\Models\Report;
 use App\Models\Quiz;
 use App\Models\Question;
 use App\Models\QuizResult;
+use App\Models\LoginActivity;
+use App\Models\AuditLog;
+use App\Models\BlockedIp;
 
 class AdminController extends Controller
 {
@@ -129,6 +133,14 @@ class AdminController extends Controller
 
         $user->save();
 
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'admin_name' => $request->user()->name,
+            'action' => 'تعديل بيانات مستخدم',
+            'details' => "تم تحديث بيانات المستخدم ({$user->name}) والرتبة إلى ({$user->role})",
+            'ip_address' => $request->ip(),
+        ]);
+
         return response()->json(['status' => 'success', 'message' => 'تم تحديث بيانات المستخدم بنجاح']);
     }
 
@@ -139,6 +151,14 @@ class AdminController extends Controller
         $user->role = $request->role;
         $user->save();
 
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'admin_name' => $request->user()->name,
+            'action' => 'تعديل رتبة',
+            'details' => "تم تعديل رتبة ({$user->name}) إلى ({$user->role})",
+            'ip_address' => $request->ip(),
+        ]);
+
         return response()->json(['status' => 'success', 'message' => 'تم تحديث رتبة المستخدم بنجاح']);
     }
 
@@ -147,6 +167,14 @@ class AdminController extends Controller
         $user = User::findOrFail($id);
         $user->status = $user->status === 'active' ? 'suspended' : 'active';
         $user->save();
+
+        AuditLog::create([
+            'user_id' => request()->user()->id,
+            'admin_name' => request()->user()->name,
+            'action' => 'تغيير حالة حساب',
+            'details' => "تم تغيير حالة حساب ({$user->name}) إلى ({$user->status})",
+            'ip_address' => request()->ip(),
+        ]);
 
         return response()->json([
             'status' => 'success',
@@ -158,7 +186,16 @@ class AdminController extends Controller
     public function deleteUser($id)
     {
         $user = User::findOrFail($id);
+        $userName = $user->name;
         $user->delete();
+
+        AuditLog::create([
+            'user_id' => request()->user()->id,
+            'admin_name' => request()->user()->name,
+            'action' => 'حذف مستخدم',
+            'details' => "تم حذف حساب المستخدم ({$userName}) نهائياً",
+            'ip_address' => request()->ip(),
+        ]);
 
         return response()->json(['status' => 'success', 'message' => 'تم حذف المستخدم بنجاح']);
     }
@@ -190,20 +227,35 @@ class AdminController extends Controller
             'published_at' => now()->format('Y-m-d'),
         ]);
 
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'admin_name' => $request->user()->name,
+            'action' => 'نشر مقال',
+            'details' => "تم نشر مقال جديد: ({$article->title})",
+            'ip_address' => $request->ip(),
+        ]);
+
         return response()->json(['status' => 'success', 'message' => 'تم نشر المقال بنجاح', 'data' => $article], 201);
     }
 
     public function deleteArticle($id)
     {
         $article = Article::findOrFail($id);
+        $title = $article->title;
         $article->delete();
+
+        AuditLog::create([
+            'user_id' => request()->user()->id,
+            'admin_name' => request()->user()->name,
+            'action' => 'حذف مقال',
+            'details' => "تم حذف مقال: ({$title})",
+            'ip_address' => request()->ip(),
+        ]);
 
         return response()->json(['status' => 'success', 'message' => 'تم حذف المقال بنجاح']);
     }
 
-    // ================= 4. إدارة الاختبارات والأسئلة (المرحلة 5) =================
-
-    // جلب كافة الاختبارات للإدارة مع عدد الأسئلة والتقديمات
+    // ================= 4. إدارة الاختبارات والأسئلة =================
     public function adminQuizzes()
     {
         $quizzes = Quiz::withCount(['questions', 'results'])->latest()->get()->map(function ($q) {
@@ -222,7 +274,6 @@ class AdminController extends Controller
         return response()->json(['status' => 'success', 'data' => $quizzes]);
     }
 
-    // إنشاء اختبار جديد
     public function storeQuiz(Request $request)
     {
         $validated = $request->validate([
@@ -235,10 +286,17 @@ class AdminController extends Controller
 
         $quiz = Quiz::create($validated);
 
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'admin_name' => $request->user()->name,
+            'action' => 'إنشاء اختبار',
+            'details' => "تم إنشاء اختبار جديد: ({$quiz->title})",
+            'ip_address' => $request->ip(),
+        ]);
+
         return response()->json(['status' => 'success', 'message' => 'تم إنشاء الاختبار بنجاح', 'data' => $quiz], 201);
     }
 
-    // تعديل اختبار
     public function updateQuiz(Request $request, $id)
     {
         $quiz = Quiz::findOrFail($id);
@@ -256,16 +314,23 @@ class AdminController extends Controller
         return response()->json(['status' => 'success', 'message' => 'تم تحديث الاختبار بنجاح', 'data' => $quiz]);
     }
 
-    // حذف اختبار بالكامل
     public function deleteQuiz($id)
     {
         $quiz = Quiz::findOrFail($id);
+        $title = $quiz->title;
         $quiz->delete();
 
-        return response()->json(['status' => 'success', 'message' => 'تم حذف الاختبار وكافة أسئلته ونتائجه بنجاح']);
+        AuditLog::create([
+            'user_id' => request()->user()->id,
+            'admin_name' => request()->user()->name,
+            'action' => 'حذف اختبار',
+            'details' => "تم حذف اختبار: ({$title}) وكافة أسئلته ونتائجه",
+            'ip_address' => request()->ip(),
+        ]);
+
+        return response()->json(['status' => 'success', 'message' => 'تم حذف الاختبار بنجاح']);
     }
 
-    // جلب أسئلة اختبار محدد
     public function quizQuestions($quizId)
     {
         $questions = Question::where('quiz_id', $quizId)->get()->map(function ($q) {
@@ -281,7 +346,6 @@ class AdminController extends Controller
         return response()->json(['status' => 'success', 'data' => $questions]);
     }
 
-    // إضافة سؤال جديد لاختبار
     public function storeQuestion(Request $request, $quizId)
     {
         $quiz = Quiz::findOrFail($quizId);
@@ -303,7 +367,6 @@ class AdminController extends Controller
         return response()->json(['status' => 'success', 'message' => 'تمت إضافة السؤال بنجاح', 'data' => $question], 201);
     }
 
-    // حذف سؤال
     public function deleteQuestion($id)
     {
         $question = Question::findOrFail($id);
@@ -312,7 +375,6 @@ class AdminController extends Controller
         return response()->json(['status' => 'success', 'message' => 'تم حذف السؤال بنجاح']);
     }
 
-    // تحليلات نتائج الاختبارات ومعدلات الأداء
     public function quizAnalytics()
     {
         $totalSubmissions = QuizResult::count();
@@ -347,19 +409,273 @@ class AdminController extends Controller
         ]);
     }
 
-    // ================= 5. إدارة البلاغات =================
-    public function reports()
+    // ================= 5. مركز الأمن والحماية السيبراني =================
+    public function securityOverview()
     {
-        $reports = Report::latest()->get();
+        $totalLogins = LoginActivity::count();
+        $failedLogins = LoginActivity::where('status', 'failed')->count();
+        $activeSessions = DB::table('personal_access_tokens')->count();
+        $blockedIpsCount = BlockedIp::count();
+        $auditLogsCount = AuditLog::count();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'totalLogins' => $totalLogins,
+                'failedLogins' => $failedLogins,
+                'activeSessions' => $activeSessions,
+                'blockedIpsCount' => $blockedIpsCount,
+                'auditLogsCount' => $auditLogsCount,
+                'systemHealth' => '100%',
+                'encryptionType' => 'Bcrypt + AES-256',
+            ]
+        ]);
+    }
+
+    public function loginLogs()
+    {
+        $logs = LoginActivity::latest()->take(30)->get()->map(function ($log) {
+            return [
+                'id' => $log->id,
+                'email' => $log->email,
+                'status' => $log->status,
+                'ipAddress' => $log->ip_address ?? '127.0.0.1',
+                'userAgent' => Str::limit($log->user_agent, 45) ?? 'Chrome / Windows',
+                'createdAt' => $log->created_at->format('Y-m-d H:i:s'),
+            ];
+        });
+
+        return response()->json(['status' => 'success', 'data' => $logs]);
+    }
+
+    public function auditLogs()
+    {
+        $logs = AuditLog::latest()->take(30)->get()->map(function ($log) {
+            return [
+                'id' => $log->id,
+                'adminName' => $log->admin_name,
+                'action' => $log->action,
+                'details' => $log->details,
+                'ipAddress' => $log->ip_address ?? '127.0.0.1',
+                'createdAt' => $log->created_at->format('Y-m-d H:i:s'),
+            ];
+        });
+
+        return response()->json(['status' => 'success', 'data' => $logs]);
+    }
+
+    public function activeSessions()
+    {
+        $sessions = DB::table('personal_access_tokens')
+            ->join('users', 'personal_access_tokens.tokenable_id', '=', 'users.id')
+            ->select(
+                'personal_access_tokens.id',
+                'users.name as userName',
+                'users.email as userEmail',
+                'users.role as userRole',
+                'personal_access_tokens.name as deviceName',
+                'personal_access_tokens.last_used_at as lastUsed',
+                'personal_access_tokens.created_at as createdAt'
+            )
+            ->latest('personal_access_tokens.created_at')
+            ->get();
+
+        return response()->json(['status' => 'success', 'data' => $sessions]);
+    }
+
+    public function revokeSession($tokenId)
+    {
+        DB::table('personal_access_tokens')->where('id', $tokenId)->delete();
+        return response()->json(['status' => 'success', 'message' => 'تم إنهاء الجلسة بنجاح وفصل الاتصال.']);
+    }
+
+    public function blockedIps()
+    {
+        $ips = BlockedIp::latest()->get();
+        return response()->json(['status' => 'success', 'data' => $ips]);
+    }
+
+    public function storeBlockedIp(Request $request)
+    {
+        $validated = $request->validate([
+            'ipAddress' => 'required|string|unique:blocked_ips,ip_address',
+            'reason' => 'required|string',
+        ]);
+
+        $blocked = BlockedIp::create([
+            'ip_address' => $validated['ipAddress'],
+            'reason' => $validated['reason'],
+            'blocked_by' => $request->user()->name,
+        ]);
+
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'admin_name' => $request->user()->name,
+            'action' => 'حظر عنوان IP',
+            'details' => "تم حظر الـ IP: ({$blocked->ip_address}) بسبب: ({$blocked->reason})",
+            'ip_address' => $request->ip(),
+        ]);
+
+        return response()->json(['status' => 'success', 'message' => 'تم حظر عنوان الـ IP بنجاح', 'data' => $blocked], 201);
+    }
+
+    public function deleteBlockedIp($id)
+    {
+        $blocked = BlockedIp::findOrFail($id);
+        $ip = $blocked->ip_address;
+        $blocked->delete();
+
+        AuditLog::create([
+            'user_id' => request()->user()->id,
+            'admin_name' => request()->user()->name,
+            'action' => 'فك حظر IP',
+            'details' => "تم فك الحظر عن عنوان IP: ({$ip})",
+            'ip_address' => request()->ip(),
+        ]);
+
+        return response()->json(['status' => 'success', 'message' => 'تم فك الحظر بنجاح']);
+    }
+
+    // ================= 6. إدارة البلاغات المتقدمة (المرحلة 7) =================
+    public function reports(Request $request)
+    {
+        $query = Report::query();
+
+        if ($request->has('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->has('severity') && $request->severity !== 'all') {
+            $query->where('severity', $request->severity);
+        }
+
+        if ($request->has('type') && $request->type !== 'all') {
+            $query->where('type', $request->type);
+        }
+
+        if ($request->has('search') && !empty($request->search)) {
+            $s = $request->search;
+            $query->where(function ($q) use ($s) {
+                $q->where('subject', 'like', "%{$s}%")
+                  ->orWhere('details', 'like', "%{$s}%")
+                  ->orWhere('reporter_name', 'like', "%{$s}%")
+                  ->orWhere('reported_url', 'like', "%{$s}%");
+            });
+        }
+
+        $reports = $query->latest()->get()->map(function ($r) {
+            return [
+                'id' => $r->id,
+                'reporterName' => $r->reporter_name ?? 'مستخدم مجهول',
+                'type' => $r->type,
+                'severity' => $r->severity ?? 'medium',
+                'subject' => $r->subject,
+                'reportedUrl' => $r->reported_url,
+                'details' => $r->details,
+                'adminNotes' => $r->admin_notes,
+                'status' => $r->status,
+                'createdAt' => $r->created_at->format('Y-m-d H:i'),
+            ];
+        });
+
         return response()->json(['status' => 'success', 'data' => $reports]);
     }
 
-    public function dismissReport($id)
+    public function showReport($id)
+    {
+        $r = Report::findOrFail($id);
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'id' => $r->id,
+                'reporterName' => $r->reporter_name ?? 'مستخدم مجهول',
+                'type' => $r->type,
+                'severity' => $r->severity ?? 'medium',
+                'subject' => $r->subject,
+                'reportedUrl' => $r->reported_url,
+                'details' => $r->details,
+                'adminNotes' => $r->admin_notes,
+                'status' => $r->status,
+                'createdAt' => $r->created_at->format('Y-m-d H:i'),
+            ]
+        ]);
+    }
+
+    public function updateReport(Request $request, $id)
     {
         $report = Report::findOrFail($id);
-        $report->status = 'reviewed';
+
+        $validated = $request->validate([
+            'status' => 'required|string',
+            'severity' => 'required|in:low,medium,high,critical',
+            'adminNotes' => 'nullable|string',
+        ]);
+
+        $report->status = $validated['status'];
+        $report->severity = $validated['severity'];
+        $report->admin_notes = $validated['adminNotes'] ?? $report->admin_notes;
         $report->save();
 
-        return response()->json(['status' => 'success', 'message' => 'تم إغلاق البلاغ بنجاح']);
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'admin_name' => $request->user()->name,
+            'action' => 'معالجة بلاغ',
+            'details' => "تم تحديث حالة البلاغ #{$report->id} إلى ({$report->status}) وتحديد الخطورة ({$report->severity})",
+            'ip_address' => $request->ip(),
+        ]);
+
+        return response()->json(['status' => 'success', 'message' => 'تم تحديث حالة البلاغ بنجاح', 'data' => $report]);
+    }
+
+    public function deleteReport($id)
+    {
+        $report = Report::findOrFail($id);
+        $report->delete();
+        return response()->json(['status' => 'success', 'message' => 'تم حذف البلاغ بنجاح']);
+    }
+
+    // ================= 7. التحليلات المتقدمة (المرحلة 7) =================
+    public function advancedAnalytics(Request $request)
+    {
+        $totalUsers = User::count();
+        $totalArticles = Article::count();
+        $totalQuizzes = Quiz::count();
+        $totalSubmissions = QuizResult::count();
+        $resolvedReports = Report::where('status', 'resolved')->count();
+        $totalReports = Report::count();
+        $resolutionRate = $totalReports > 0 ? round(($resolvedReports / $totalReports) * 100) : 100;
+
+        // أكثر التصنيفات احتواءً على المقالات
+        $categoriesPopularity = Category::withCount('articles')->get()->map(function ($c) {
+            return [
+                'name' => $c->name,
+                'count' => $c->articles_count,
+            ];
+        });
+
+        // المقالات وقراءاتها
+        $topArticles = Article::with('category:id,name')->latest()->take(5)->get()->map(function ($a) {
+            return [
+                'id' => $a->id,
+                'title' => $a->title,
+                'category' => $a->category ? $a->category->name : 'عام',
+                'readTime' => $a->read_time,
+                'publishedAt' => $a->published_at,
+            ];
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'totalUsers' => $totalUsers,
+                'totalArticles' => $totalArticles,
+                'totalQuizzes' => $totalQuizzes,
+                'totalSubmissions' => $totalSubmissions,
+                'resolutionRate' => $resolutionRate,
+                'avgScore' => round(QuizResult::avg('percentage') ?? 0),
+                'categoriesPopularity' => $categoriesPopularity,
+                'topArticles' => $topArticles,
+            ]
+        ]);
     }
 }
