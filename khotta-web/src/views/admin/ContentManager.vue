@@ -359,7 +359,6 @@ const saveArticle = async () => {
     alert(err.message || 'حدث خطأ أثناء حفظ المقال.');
   }
 };
-
 const handleDeleteArticle = async (article) => {
   if (confirm(`هل أنت متأكد من حذف مقال "${article.title}" نهائياً من قاعدة البيانات؟`)) {
     await contentStore.deleteArticle(article.id);
