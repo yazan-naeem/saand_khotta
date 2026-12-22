@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans transition-colors duration-200">
+  <div class="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-saand-dark dark:text-slate-100 transition-colors duration-200 overflow-x-hidden">
 
-    <!-- الشريط الجانبي الإداري -->
+    <!-- 1. الشريط الجانبي مثبت في أقصى اليسار دائماً -->
     <AdminSidebar
       :is-collapsed="isSidebarCollapsed"
       :is-mobile-open="isMobileSidebarOpen"
@@ -9,20 +9,20 @@
       @close-mobile="isMobileSidebarOpen = false"
     />
 
-    <!-- المساحة التنفيذية -->
+    <!-- 2. مساحة العمل والمحتوى: تبتعد عن القائمة من اليسار (lg:ml) وتمتد لبقية الشاشة دون أي خروج -->
     <div
       :class="[
-        'flex flex-col min-h-screen transition-all duration-300',
-        isSidebarCollapsed ? 'lg:pe-20' : 'lg:pe-72'
+        'flex flex-col min-h-screen transition-all duration-300 w-full min-w-0 max-w-full',
+        isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-72'
       ]"
     >
-      <!-- الشريط العلوي -->
+      <!-- الشريط العلوي بكامل العرض المتاح -->
       <AdminNavbar
         @open-mobile="isMobileSidebarOpen = true"
       />
 
-      <!-- مساحة الصفحات الإدارية الداخلية -->
-      <main class="flex-1 p-4 sm:p-8">
+      <!-- مساحة الصفحات الداخلية محمية ومطابقة 100% لحجم الشاشة بدون تمرير عرضي -->
+      <main class="flex-1 p-3 sm:p-5 lg:p-7 w-full min-w-0 max-w-full overflow-hidden">
         <router-view v-slot="{ Component }">
           <Transition name="page-fade" mode="out-in">
             <component :is="Component" />
@@ -31,7 +31,7 @@
       </main>
 
       <!-- تذييل لوحة الإدارة -->
-      <footer class="h-14 border-t border-saand-border dark:border-slate-800 px-6 flex items-center justify-between text-[11px] text-saand-gray dark:text-slate-400 bg-white/60 dark:bg-slate-900/60">
+      <footer class="h-14 border-t border-saand-border dark:border-slate-800 px-6 flex items-center justify-between text-[11px] text-saand-gray dark:text-slate-400 bg-white/60 dark:bg-slate-900/60 w-full">
         <div>منصة سَنَد للسلامة والأمن السيبراني © {{ new Date().getFullYear() }}</div>
         <div>إصدار المنظومة: v2.0 Enterprise Admin Panel</div>
       </footer>
