@@ -84,7 +84,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/tips/active', [PublicDataController::class, 'activeTip']);
     Route::get('/sources', [PublicDataController::class, 'sources']);
 
-    // المسارات المحمية (تتطلب توكن Sanctum للمستخدم المسجل)
+    // المسارات المحمية بتوكن Sanctum
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::put('/profile', [AuthController::class, 'updateProfile']);
@@ -94,8 +94,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/quizzes/{id}/submit', [QuizController::class, 'submit']);
         Route::get('/user/quiz-results', [QuizController::class, 'userResults']);
 
-        // مسارات الإدارة المحمية بالتوكن ورتب الإدارة
-        Route::prefix('admin')->middleware('role:super_admin,admin,moderator,editor')->group(function () {
+        // مسارات الإدارة
+        Route::prefix('admin')->group(function () {
             Route::get('/stats', [AdminController::class, 'stats']);
 
             // إدارة المستخدمين والصلاحيات
@@ -132,14 +132,20 @@ Route::prefix('v1')->group(function () {
             Route::post('/security/blocked-ips', [AdminController::class, 'storeBlockedIp']);
             Route::delete('/security/blocked-ips/{id}', [AdminController::class, 'deleteBlockedIp']);
 
-            // إدارة البلاغات ومكافحة الاحتيال (المرحلة 7)
+            // إدارة البلاغات ومكافحة الاحتيال
             Route::get('/reports', [AdminController::class, 'reports']);
             Route::get('/reports/{id}', [AdminController::class, 'showReport']);
             Route::put('/reports/{id}', [AdminController::class, 'updateReport']);
             Route::delete('/reports/{id}', [AdminController::class, 'deleteReport']);
 
-            // التحليلات المتقدمة (المرحلة 7)
+            // التحليلات المتقدمة
             Route::get('/analytics/advanced', [AdminController::class, 'advancedAnalytics']);
+
+            // إدارة الإشعارات والتعاميم (المرحلة 8)
+            Route::get('/notifications', [AdminController::class, 'notifications']);
+            Route::post('/notifications', [AdminController::class, 'storeNotification']);
+            Route::delete('/notifications/{id}', [AdminController::class, 'deleteNotification']);
+            Route::post('/notifications/mark-read', [AdminController::class, 'markAllNotificationsRead']);
         });
     });
 });

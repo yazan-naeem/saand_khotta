@@ -17,6 +17,7 @@ use App\Models\QuizResult;
 use App\Models\LoginActivity;
 use App\Models\AuditLog;
 use App\Models\BlockedIp;
+use App\Models\AdminNotification;
 
 class AdminController extends Controller
 {
@@ -255,7 +256,7 @@ class AdminController extends Controller
         return response()->json(['status' => 'success', 'message' => 'تم حذف المقال بنجاح']);
     }
 
-    // ================= 4. إدارة الاختبارات والأسئلة =================
+    // ================= 4. إدارة الاختبارات والأسئلة والتحليلات =================
     public function adminQuizzes()
     {
         $quizzes = Quiz::withCount(['questions', 'results'])->latest()->get()->map(function ($q) {
@@ -536,7 +537,7 @@ class AdminController extends Controller
         return response()->json(['status' => 'success', 'message' => 'تم فك الحظر بنجاح']);
     }
 
-    // ================= 6. إدارة البلاغات المتقدمة (المرحلة 7) =================
+    // ================= 6. إدارة البلاغات والتحليلات =================
     public function reports(Request $request)
     {
         $query = Report::query();
@@ -620,7 +621,7 @@ class AdminController extends Controller
             'user_id' => $request->user()->id,
             'admin_name' => $request->user()->name,
             'action' => 'معالجة بلاغ',
-            'details' => "تم تحديث حالة البلاغ #{$report->id} إلى ({$report->status}) وتحديد الخطورة ({$report->severity})",
+            'details' => "تم تحديث حالة البلاغ #{$report->id} إلى ({$report->status})",
             'ip_address' => $request->ip(),
         ]);
 
@@ -634,7 +635,6 @@ class AdminController extends Controller
         return response()->json(['status' => 'success', 'message' => 'تم حذف البلاغ بنجاح']);
     }
 
-    // ================= 7. التحليلات المتقدمة (المرحلة 7) =================
     public function advancedAnalytics(Request $request)
     {
         $totalUsers = User::count();
@@ -645,7 +645,6 @@ class AdminController extends Controller
         $totalReports = Report::count();
         $resolutionRate = $totalReports > 0 ? round(($resolvedReports / $totalReports) * 100) : 100;
 
-        // أكثر التصنيفات احتواءً على المقالات
         $categoriesPopularity = Category::withCount('articles')->get()->map(function ($c) {
             return [
                 'name' => $c->name,
@@ -653,7 +652,6 @@ class AdminController extends Controller
             ];
         });
 
-        // المقالات وقراءاتها
         $topArticles = Article::with('category:id,name')->latest()->take(5)->get()->map(function ($a) {
             return [
                 'id' => $a->id,
@@ -677,5 +675,77 @@ class AdminController extends Controller
                 'topArticles' => $topArticles,
             ]
         ]);
+    }
+
+    // ================= 7. مركز الإشعارات والتعاميم (المرحلة 8) =================
+    public function notifications(Request $request)
+    {
+        $query = AdminNotification::query();
+
+        if ($request->has('type') && $request->type !== 'all') {
+            $query->where('type', $request->type);
+        }
+
+        if ($request->has('target') && $request->target !== 'all') {
+            $query->where('target_role', $request->target);
+        }
+
+        $notifications = $query->latest()->get()->map(function ($n) {
+            return [
+                'id' => $n->id,
+                'title' => $n->title,
+                'message' => $n->message,
+                'type' => $n->type,
+                'targetRole' => $n->target_role,
+                'sentBy' => $n->sent_by,
+                'isRead' => (bool)$n->is_read,
+                'createdAt' => $n->created_at->format('Y-m-d H:i'),
+            ];
+        });
+
+        return response()->json(['status' => 'success', 'data' => $notifications]);
+    }
+
+    public function storeNotification(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'message' => 'required|string',
+            'type' => 'required|in:security_alert,announcement,update,urgent',
+            'targetRole' => 'required|in:all,admin,user,moderator',
+        ]);
+
+        $notification = AdminNotification::create([
+            'title' => $validated['title'],
+            'message' => $validated['message'],
+            'type' => $validated['type'],
+            'target_role' => $validated['targetRole'],
+            'sent_by' => $request->user()->name,
+            'is_read' => false,
+        ]);
+
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'admin_name' => $request->user()->name,
+            'action' => 'إرسال إشعار',
+            'details' => "تم إرسال إشعار: ({$notification->title}) للمجموعة ({$notification->target_role})",
+            'ip_address' => $request->ip(),
+        ]);
+
+        return response()->json(['status' => 'success', 'message' => 'تم إرسال الإشعار وتعميمه بنجاح', 'data' => $notification], 201);
+    }
+
+    public function deleteNotification($id)
+    {
+        $notification = AdminNotification::findOrFail($id);
+        $notification->delete();
+
+        return response()->json(['status' => 'success', 'message' => 'تم حذف الإشعار بنجاح']);
+    }
+
+    public function markAllNotificationsRead()
+    {
+        AdminNotification::where('is_read', false)->update(['is_read' => true]);
+        return response()->json(['status' => 'success', 'message' => 'تم تعيين جميع الإشعارات كمقروءة']);
     }
 }
