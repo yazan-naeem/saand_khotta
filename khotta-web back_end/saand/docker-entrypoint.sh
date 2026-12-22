@@ -9,6 +9,8 @@ sed -i "s/<VirtualHost \*:80>/<VirtualHost \*:$PORT>/g" /etc/apache2/sites-avail
 # 2. تنظيف ملفات الكاش القديمة بأمان
 echo "==> Clearing old cache..."
 php artisan optimize:clear || true
+echo "==> Checking database configuration..."
+php artisan tinker --execute="dump(config('database.default')); dump(config('database.connections.pgsql.database'));"
 
 # 3. ضبط صلاحيات مجلدات التخزين
 echo "==> Fixing permissions..."
