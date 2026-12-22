@@ -1,29 +1,24 @@
 #!/bin/bash
-set -e
 
-# 1. ضبط المنفذ الديناميكي
+# 1. ضبط المنفذ الديناميكي الخاص بـ Render
 PORT=${PORT:-80}
 echo "==> Configuring Apache to listen on port: $PORT"
 sed -i "s/Listen 80/Listen $PORT/g" /etc/apache2/ports.conf
 sed -i "s/<VirtualHost \*:80>/<VirtualHost \*:$PORT>/g" /etc/apache2/sites-available/000-default.conf
 
-# 2. تنظيف وإعادة بناء الكاش للإنتاج
-echo "==> Optimizing Laravel Cache..."
-php artisan config:clear
-php artisan route:clear
-php artisan view:clear
+# 2. تنظيف ملفات الكاش القديمة بأمان
+echo "==> Clearing old cache..."
+php artisan optimize:clear || true
 
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-
-# 3. ضبط صلاحيات التخزين
+# 3. ضبط صلاحيات مجلدات التخزين
+echo "==> Fixing permissions..."
 chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
-# 4. تنفيذ ترحيل الجداول وزرع البيانات التأسيسية تلقائياً
-echo "==> Running database migrations and seeding on PostgreSQL..."
+# 4. تنفيذ ترحيل الجداول في PostgreSQL وزرع البيانات الحقيقية
+echo "==> Running database migrations on PostgreSQL..."
 php artisan migrate --force --seed || echo "==> Migrations failed or database not ready."
 
-# 5. تشغيل سيرفر Apache
+# 5. تشغيل سيرفر Apache فوراً
 echo "==> Starting Apache web server..."
 exec apache2-foreground

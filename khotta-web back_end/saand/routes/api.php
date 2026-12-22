@@ -8,65 +8,7 @@ use App\Http\Controllers\Api\QuizController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\PublicDataController;
 
-// 1. رابط الزرع السريع للاختبارات
-Route::get('/seed-quiz', function () {
-    $quiz = \App\Models\Quiz::updateOrCreate(
-        ['id' => 1],
-        [
-            'title' => 'اختبار كشف التصيد الإلكتروني',
-            'description' => 'هل تستطيع التفريق بين الروابط الآمنة وحيل المتصيدين؟ أجب عن الأسئلة لاختبار جاهزيتك.',
-            'difficulty' => 'متوسط',
-            'time_estimate' => '4 دقائق',
-            'status' => 'published',
-        ]
-    );
-
-    $quiz->questions()->delete();
-
-    $quiz->questions()->createMany([
-        [
-            'question_text' => 'وصلك بريد إلكتروني يدعي أنه من البنك يطلب تحديث بياناتك عبر رابط خلال 24 ساعة، ما الإجراء الصحيح؟',
-            'options' => [
-                'الضغط على الرابط وتحديث البيانات فوراً لحماية الحساب',
-                'تجاهل الرسالة وحذفها، أو التواصل مع رقم البنك الرسمي للتحقق',
-                'إعادة إرسال الرسالة لأصدقائك لتحذيرهم',
-                'الرد على البريد وطلب مزيد من الإيضاحات'
-            ],
-            'correct_answer' => 1,
-            'explanation' => 'البنوك والجهات المالية لا تطلب مطلقاً تحديث البيانات الحساسة أو كلمات المرور عبر روابط في البريد الإلكتروني.'
-        ],
-        [
-            'question_text' => 'أي من الروابط التالية يُعد أكثر اشتباهاً بكونه رابطاً مزيفاً؟',
-            'options' => [
-                'https://accounts.google.com/login',
-                'https://www.bank-secure-support.top/verify-login',
-                'https://store.steampowered.com',
-                'https://portal.saand-security.org'
-            ],
-            'correct_answer' => 1,
-            'explanation' => 'استخدام نطاقات مثل .top مع أسماء مركبة مريبة يُعد من أشهر أساليب صفحات التصيد المؤقتة.'
-        ],
-        [
-            'question_text' => 'ما هي ميزة المصادقة الثنائية (2FA) الأفضل والأكثر أماناً؟',
-            'options' => [
-                'الرسائل النصية القصيرة (SMS)',
-                'تطبيقات التوثيق (Authenticator Apps) ومفاتيح الأمان الفيزيائية',
-                'إرسال رمز التوثيق إلى بريد إلكتروني بديل غير محمي',
-                'الاعتماد على سؤال الأمان السري فقط'
-            ],
-            'correct_answer' => 1,
-            'explanation' => 'تطبيقات التوثيق ومفاتيح الأمان لا يمكن اعتراضها بسهولة عبر هجمات تبديل الشريحة (SIM Swap) عكس رسائل الـ SMS.'
-        ]
-    ]);
-
-    return response()->json([
-        'status' => 'success',
-        'message' => 'تم إنشاء الاختبار وأسئلته بنجاح داخل قاعدة البيانات!',
-        'data' => $quiz->load('questions')
-    ]);
-});
-
-// 2. مسارات المنظومة الرئيسية (الإصدار v1)
+// مسارات المنظومة الرئيسية (الإصدار v1)
 Route::prefix('v1')->group(function () {
 
     // المسارات العامة (متاحة دون توكن)
@@ -84,7 +26,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/tips/active', [PublicDataController::class, 'activeTip']);
     Route::get('/sources', [PublicDataController::class, 'sources']);
 
-    // المسارات المحمية بتوكن Sanctum
+    // المسارات المحمية بتوكن Sanctum للمستخدمين المسجلين
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::put('/profile', [AuthController::class, 'updateProfile']);
@@ -94,7 +36,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/quizzes/{id}/submit', [QuizController::class, 'submit']);
         Route::get('/user/quiz-results', [QuizController::class, 'userResults']);
 
-        // مسارات الإدارة
+        // مسارات الإدارة المحمية بالتوكن ورتب الإدارة
         Route::prefix('admin')->group(function () {
             Route::get('/stats', [AdminController::class, 'stats']);
 
@@ -141,7 +83,7 @@ Route::prefix('v1')->group(function () {
             // التحليلات المتقدمة
             Route::get('/analytics/advanced', [AdminController::class, 'advancedAnalytics']);
 
-            // إدارة الإشعارات والتعاميم (المرحلة 8)
+            // إدارة الإشعارات والتعاميم
             Route::get('/notifications', [AdminController::class, 'notifications']);
             Route::post('/notifications', [AdminController::class, 'storeNotification']);
             Route::delete('/notifications/{id}', [AdminController::class, 'deleteNotification']);
