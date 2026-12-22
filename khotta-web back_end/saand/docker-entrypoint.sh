@@ -12,6 +12,8 @@ php artisan optimize:clear || true
 echo "==> Checking database configuration..."
 php artisan tinker --execute="dump(config('database.default')); dump(config('database.connections.pgsql.database'));"
 
+echo "==> Checking database connection and users..."
+php artisan tinker --execute="dump(DB::connection()->getDatabaseName()); dump(DB::table('users')->count());"
 # 3. ضبط صلاحيات مجلدات التخزين
 echo "==> Fixing permissions..."
 chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
