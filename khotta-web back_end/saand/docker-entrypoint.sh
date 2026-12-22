@@ -1,50 +1,29 @@
-# استخدام صورة PHP 8.2 الرسمية مع سيرفر Apache
-FROM php:8.2-apache
+#!/bin/bash
+set -e
 
-# 1. تثبيت الاعتماديات الأساسية ومكتبات libpq-dev لدعم PostgreSQL
-RUN apt-get update && apt-get install -y \
-    git \
-    curl \
-    libpng-dev \
-    libonig-dev \
-    libxml2-dev \
-    libzip-dev \
-    libpq-dev \
-    zip \
-    unzip \
-    && docker-php-ext-install pdo_pgsql pgsql pdo_mysql mbstring exif pcntl bcmath gd zip opcache \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+# 1. ضبط منفذ الاستماع الديناميكي الخاص بـ Render
+PORT=${PORT:-80}
+echo "==> Configuring Apache to listen on port: $PORT"
+sed -i "s/Listen 80/Listen $PORT/g" /etc/apache2/ports.conf
+sed -i "s/<VirtualHost \*:80>/<VirtualHost \*:$PORT>/g" /etc/apache2/sites-available/000-default.conf
 
-# 2. تفعيل ميزة mod_rewrite في Apache لتوجيه المسارات
-RUN a2enmod rewrite
+# 2. تنظيف وإعادة بناء ملفات الكاش للإنتاج
+echo "==> Optimizing Laravel Cache..."
+php artisan config:clear
+php artisan route:clear
+php artisan view:clear
 
-# 3. توجيه مسار خادم Apache ليقرأ من مجلد public الخاص بلارافيل
-ENV APACHE_DOCUMENT_ROOT /var/www/html/public
-RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf
-RUN sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
 
-# السماح لملفات .htaccess بالعمل
-RUN sed -i '/<Directory \/var\/www\/html\/public>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf || true
+# 3. التأكد من صلاحيات المجلدات
+chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
-# 4. تثبيت Composer الرسمي
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+# 4. تنفيذ ترحيل الجداول في PostgreSQL
+echo "==> Running database migrations on PostgreSQL..."
+php artisan migrate --force || echo "==> Migrations failed or database not ready."
 
-# 5. تحديد مجلد العمل
-WORKDIR /var/www/html
-
-# 6. نسخ ملفات المشروع بالكامل
-COPY . /var/www/html
-
-# 7. تثبيت مكتبات لارافيل الخاصة بالإنتاج
-RUN composer install --no-dev --optimize-autoloader --no-interaction
-
-# 8. ضبط صلاحيات التخزين والكاش
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
-    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
-
-# 9. نسخ سكربت التشغيل وتفعيله
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
-
-# 10. تشغيل الحاوية
-ENTRYPOINT ["docker-entrypoint.sh"]
+# 5. تشغيل سيرفر Apache
+echo "==> Starting Apache web server..."
+exec apache2-foreground

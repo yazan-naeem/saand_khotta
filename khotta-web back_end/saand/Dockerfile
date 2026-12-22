@@ -42,9 +42,10 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
     && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
-# 9. نسخ سكربت التشغيل وتفعيله
+# 9. نسخ سكربت التشغيل، وحذف نهايات أسطر ويندوز (CRLF -> LF)، وتفعيله
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+    && chmod +x /usr/local/bin/docker-entrypoint.sh
 
-# 10. تشغيل الحاوية
-ENTRYPOINT ["docker-entrypoint.sh"]
+# 10. تشغيل السكربت عبر مفسر bash مباشرة لتفادي خطأ exec format error
+ENTRYPOINT ["/bin/bash", "/usr/local/bin/docker-entrypoint.sh"]
