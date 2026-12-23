@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Artisan;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\CategoryController;
@@ -8,7 +9,24 @@ use App\Http\Controllers\Api\QuizController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\PublicDataController;
 
-// مسارات المنظومة الرئيسية (الإصدار v1)
+// 1. رابط الزرع السحابي المجاني بنقرة واحدة من المتصفح (بديل الـ Shell المدفوع)
+Route::get('/run-seed', function () {
+    try {
+        Artisan::call('db:seed', ['--force' => true]);
+        return response()->json([
+            'status' => 'success',
+            'message' => 'تم زرع كافة المقالات والتصنيفات والاختبارات وحسابات الإدارة بنجاح في قاعدة بيانات Render السحابية!',
+            'output' => Artisan::output()
+        ]);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => 'حدث خطأ أثناء الزرع: ' . $e->getMessage()
+        ], 500);
+    }
+});
+
+// 2. مسارات المنظومة الرئيسية (الإصدار v1)
 Route::prefix('v1')->group(function () {
 
     // المسارات العامة (متاحة دون توكن)
@@ -91,3 +109,4 @@ Route::prefix('v1')->group(function () {
         });
     });
 });
+
