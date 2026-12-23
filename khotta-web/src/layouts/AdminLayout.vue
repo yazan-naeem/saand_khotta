@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-saand-dark dark:text-slate-100 transition-colors duration-200 overflow-x-hidden">
-
-    <!-- 1. الشريط الجانبي مثبت في أقصى اليسار دائماً -->
+    
+    <!-- 1. القائمة الجانبية مثبتة في أقصى اليسار بعرض 80px عند الطي و 288px عند الفتح -->
     <AdminSidebar
       :is-collapsed="isSidebarCollapsed"
       :is-mobile-open="isMobileSidebarOpen"
@@ -9,20 +9,20 @@
       @close-mobile="isMobileSidebarOpen = false"
     />
 
-    <!-- 2. مساحة العمل والمحتوى: تبتعد عن القائمة من اليسار (lg:ml) وتمتد لبقية الشاشة دون أي خروج -->
+    <!-- 2. مساحة المحتوى: نستخدم padding-left (pl) لإنشاء حاجز آمن يمنع أي تغطية للأزرار نهائياً -->
     <div
       :class="[
         'flex flex-col min-h-screen transition-all duration-300 w-full min-w-0 max-w-full',
-        isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-72'
+        isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-72'
       ]"
     >
-      <!-- الشريط العلوي بكامل العرض المتاح -->
+      <!-- الشريط العلوي أصبح يبدأ بعد القائمة الجانبية مباشرة دون أي تداخل -->
       <AdminNavbar
         @open-mobile="isMobileSidebarOpen = true"
       />
 
-      <!-- مساحة الصفحات الداخلية محمية ومطابقة 100% لحجم الشاشة بدون تمرير عرضي -->
-      <main class="flex-1 p-3 sm:p-5 lg:p-7 w-full min-w-0 max-w-full overflow-hidden">
+      <!-- مساحة الصفحات الداخلية محمية بالكامل داخل حدود الشاشة -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 w-full min-w-0 max-w-full overflow-hidden">
         <router-view v-slot="{ Component }">
           <Transition name="page-fade" mode="out-in">
             <component :is="Component" />
@@ -45,6 +45,6 @@ import { ref } from 'vue';
 import AdminSidebar from '../components/admin/AdminSidebar.vue';
 import AdminNavbar from '../components/admin/AdminNavbar.vue';
 
-const isSidebarCollapsed = ref(false);
+const isSidebarCollapsed = ref(true);
 const isMobileSidebarOpen = ref(false);
 </script>
